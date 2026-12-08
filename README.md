@@ -1,77 +1,117 @@
-# Klasifikasi Fungsi Protein Pohon Ramin dengan ESM-2 dan Multilayer Perceptron
+# Development of a Classification Model for Protein Function Prediction in Ramin Trees Using Embeddings and a Multilayer Perceptron
 
-## Daftar Isi
+This repository contains the code and workflow (*pipeline*) of an undergraduate thesis on multi-label classification of protein function in Ramin (*Gonystylus bancanus*), using protein language model embeddings (ESM-2) and a Multilayer Perceptron (MLP), followed by inference on proteins that have no functional annotation.
 
-- [Latar Belakang](#latar-belakang)
-- [Alur Metode](#alur-metode)
-- [Hasil](#hasil)
-- [Notebook](#notebook)
-- [Cara Menjalankan](#cara-menjalankan)
+---
 
-## Latar Belakang
+## Thesis Information
 
-Ramin (*Gonystylus bancanus*) adalah pohon bernilai komersial tinggi yang terancam punah (CITES Appendix II, IUCN Red List). Sebagian besar proteinnya belum memiliki anotasi fungsi sehingga peran proteinnya sulit dipahami. Penelitian ini mengklasifikasikan fungsi protein Ramin ke dalam *Gene Ontology* (GO) *term* menggunakan *embedding* model bahasa protein ESM-2 dan *Multilayer Perceptron* (MLP) multi-label, lalu memakai model terlatih untuk memprediksi fungsi protein yang belum teranotasi.
+- **Thesis Title:** Pengembangan Model Klasifikasi untuk Prediksi Fungsi Protein pada Pohon Ramin Menggunakan Embedding dan Multilayer Perceptron (*Development of a Classification Model for Protein Function Prediction in Ramin Trees Using Embeddings and a Multilayer Perceptron*)
+- **Researcher / Author:** Citra Wahyuni
+- **Student ID (NIM):** 2303112765
+- **Supervisor:** Tisha Melia, B.Sc., M.Sc., Ph.D.
+- **Study Program / Faculty:** Department of Computer Science, Faculty of Mathematics and Natural Sciences
+- **University:** Universitas Riau
 
-## Alur Metode
+---
 
-```mermaid
-flowchart LR
-    A[Sekuen protein Ramin] --> B["ESM-2 650M<br/>mean pooling<br/>1.280 dimensi"]
-    B --> C["MLP multi-label<br/>1280-512-256-1210"]
-    C --> D["Sigmoid<br/>+ threshold"]
-    D --> E[GO term hasil prediksi]
+## Research Summary
+
+Ramin (*Gonystylus bancanus*) is a commercially valuable tree that is threatened with extinction (CITES Appendix II, IUCN Red List). Most of its proteins have no functional annotation, which makes their roles hard to understand. This project builds a multi-label classification model that assigns *Gene Ontology* (GO) terms to Ramin proteins from their sequences, and then uses the trained model to predict the function of unannotated proteins.
+
+### Key Characteristics of the Pipeline
+
+1. **Feature Extraction:** Each protein sequence is converted into a 1,280-dimensional vector with the pre-trained protein language model **ESM-2** (`esm2_t33_650M_UR50D`). The model weights are frozen and the residue-level outputs are averaged (*mean pooling*).
+2. **Classification Model:** A three-layer MLP (1280 → 512 → 256 → 1210) with 1,098,170 parameters, ReLU activations, and dropout after the first hidden layer. It predicts 1,210 GO classes at once (multi-label).
+3. **Training Setup:**
+   - Loss: `BCEWithLogitsLoss`; optimizer: Adam; random seed: 42.
+   - Hyperparameter search: Grid Search over 27 combinations (learning rate 0.001, batch size 64, dropout 0.2 selected).
+   - Up to 100 epochs with early stopping (patience 10).
+4. **Data Splitting:** Iterative stratified sampling with locking of rare classes: 12,899 training and 3,248 test proteins; 15% of the training data (1,935 proteins) is used for validation.
+5. **Decision Threshold:** A static threshold of 0.4 compared against per-class adaptive thresholds (candidates 0.1 to 0.9).
+6. **Inference:** The trained model predicts GO terms for 22,588 proteins without annotation.
+
+### Results (3,248 Test Proteins, 1,210 GO Classes)
+
+| Metric | Adaptive Threshold | Static Threshold 0.4 |
+| :--- | :---: | :---: |
+| Subset Accuracy | 75.86% | 77.74% |
+| Jaccard Similarity | 83.91% | 84.37% |
+| Hamming Loss | 0.00038 | 0.00034 |
+| Macro F1-Score | 45.30% | 45.41% |
+| Micro F1-Score | 89.05% | 90.00% |
+
+- The model performs much better on frequent GO terms than on rare ones (the Micro and Macro F1-Score differ by about 44 points).
+- The adaptive threshold does not outperform the static threshold overall.
+- At inference, the model predicted GO terms for 13,115 of the 22,588 unannotated proteins (58.06%).
+
+---
+
+## Notebook Workflow (`notebooks`)
+
+Run the notebooks in the following order:
+
+| No. | Notebook | Description | Colab |
+| :---: | :--- | :--- | :---: |
+| **01** | [`prepros.ipynb`](prepros.ipynb) | Reads the FASTA and GO annotation files, cleans the data, binarizes the labels, and extracts ESM-2 embeddings. | [Open](https://colab.research.google.com/github/citrawahyuni2765/klasifikasi-fungsi-protein-ramin/blob/main/prepros.ipynb) |
+| **02** | [`freeze_train_test.ipynb`](freeze_train_test.ipynb) | Splits the data into training and test sets with iterative stratified sampling and rare-class locking. | [Open](https://colab.research.google.com/github/citrawahyuni2765/klasifikasi-fungsi-protein-ramin/blob/main/freeze_train_test.ipynb) |
+| **03** | [`seeing.ipynb`](seeing.ipynb) | Inspects the data and translates GO IDs into function names. | [Open](https://colab.research.google.com/github/citrawahyuni2765/klasifikasi-fungsi-protein-ramin/blob/main/seeing.ipynb) |
+| **04** | [`model_MLP.ipynb`](model_MLP.ipynb) | Grid Search, model training, threshold calibration, evaluation, PCA visualization, and inference on unannotated proteins. | [Open](https://colab.research.google.com/github/citrawahyuni2765/klasifikasi-fungsi-protein-ramin/blob/main/model_MLP.ipynb) |
+
+---
+
+## Data Sources
+
+1. **Ramin (*Gonystylus bancanus*) nuclear genome and gene annotation**
+   - Protein sequences and gene annotation come from the genome study by Melia et al. (2026).
+   - Repository: https://github.com/tmelialab/GBancanus_nuclear_genome
+   - BioProject: PRJNA1525632 (https://www.ncbi.nlm.nih.gov/bioproject/?term=PRJNA1525632)
+2. **GO term labels**
+   - Labels are computational annotations from InterPro domain searches on gene predictions made with AUGUSTUS, not laboratory experiments.
+3. **ESM-2 (`esm2_t33_650M_UR50D`)**
+   - Pre-trained protein language model, available on Hugging Face as `facebook/esm2_t33_650M_UR50D`.
+
+*Note: the raw data files are not stored in this repository. Place them on Google Drive as described below.*
+
+---
+
+## Repository Structure
+
+```text
+klasifikasi-fungsi-protein-ramin/
+├── prepros.ipynb
+├── freeze_train_test.ipynb
+├── seeing.ipynb
+├── model_MLP.ipynb
+└── README.md
 ```
 
-| Komponen | Pengaturan |
-|---|---|
-| Fitur | *Embedding* `esm2_t33_650M_UR50D`, bobot dibekukan, *mean pooling*, 1.280 dimensi |
-| Model | MLP tiga lapisan linear, 1.098.170 parameter, ReLU, *dropout* setelah lapisan tersembunyi pertama |
-| *Loss* dan *optimizer* | `BCEWithLogitsLoss`, Adam |
-| Pembagian data | *Iterative stratified sampling* dengan penguncian kelas langka: 12.899 data latih dan 3.248 data uji, tanpa kebocoran label |
-| Validasi | 15% data latih (1.935 protein) |
-| *Hyperparameter* | *Grid Search* 27 kombinasi: *learning rate* 0,001, *batch size* 64, *dropout* 0,2 |
-| Pelatihan | Maksimal 100 *epoch*, *early stopping* (*patience* 10), *seed* 42 |
-| *Threshold* | Statis 0,4 dan adaptif per kelas (kandidat 0,1 sampai 0,9) |
+---
 
-## Hasil
+## Usage Guide
 
-Evaluasi pada 3.248 protein data uji (1.210 kelas GO):
+### 1. System Requirements
+- Google Colab with a GPU (developed on an NVIDIA T4).
+- A Google Drive account to store the data and the outputs.
+- Python 3 with the libraries below (installed in the first cell of each notebook with `!pip install ...`): PyTorch, Transformers, scikit-learn, scikit-multilearn, goatools, Biopython, pandas, NumPy, matplotlib, and seaborn.
 
-| Metrik | *Threshold* adaptif | *Threshold* statis 0,4 |
-|---|---|---|
-| *Subset Accuracy* | 75,86% | 77,74% |
-| *Jaccard Similarity* | 83,91% | 84,37% |
-| *Hamming Loss* | 0,00038 | 0,00034 |
-| *Macro F1-Score* | 45,30% | 45,41% |
-| *Micro F1-Score* | 89,05% | 90,00% |
+### 2. Preparing the Data
+Create the following folder structure on Google Drive, matching the paths used in the notebooks:
 
-- Model jauh lebih baik pada GO *term* yang sering muncul daripada yang langka (selisih *Micro* dan *Macro F1-Score* sekitar 44 poin).
-- *Threshold* adaptif tidak mengungguli *threshold* statis secara keseluruhan.
-- Pada inferensi, model memprediksi GO *term* untuk **13.115 dari 22.588** protein tanpa anotasi (58,06%).
+```text
+MyDrive/SKRIPSI_CITRA/
+├── data/            # FASTA and annotation (TSV) files
+├── preprocessing/
+├── train_test/
+├── seeing/
+└── model_MLP/
+```
 
-## Notebook
+### 3. Running the Code
+Open each notebook in Google Colab (use the links in the table above), connect a GPU runtime, and run the notebooks in order from `01` to `04`.
 
-Urutan menjalankan: `prepros` → `freeze_train_test` → `seeing` → `model_MLP`.
+---
 
-| Notebook | Fungsi | Colab |
-|---|---|---|
-| `prepros.ipynb` | Membaca FASTA dan anotasi GO, membersihkan data, binarisasi label, ekstraksi *embedding* ESM-2 | [Buka di Colab](https://colab.research.google.com/github/citrawahyuni2765/klasifikasi-fungsi-protein-ramin/blob/main/prepros.ipynb) |
-| `freeze_train_test.ipynb` | Pembagian data latih dan uji dengan *iterative stratified sampling* dan penguncian kelas langka | [Buka di Colab](https://colab.research.google.com/github/citrawahyuni2765/klasifikasi-fungsi-protein-ramin/blob/main/freeze_train_test.ipynb) |
-| `seeing.ipynb` | Pemeriksaan data dan terjemahan ID GO menjadi nama fungsi | [Buka di Colab](https://colab.research.google.com/github/citrawahyuni2765/klasifikasi-fungsi-protein-ramin/blob/main/seeing.ipynb) |
-| `model_MLP.ipynb` | *Grid Search*, pelatihan, kalibrasi *threshold*, evaluasi, visualisasi PCA, dan inferensi | [Buka di Colab](https://colab.research.google.com/github/citrawahyuni2765/klasifikasi-fungsi-protein-ramin/blob/main/model_MLP.ipynb) |
+## License
 
-## Cara Menjalankan
-
-1. Buka notebook di **Google Colab** dengan GPU (dikembangkan pada NVIDIA T4).
-2. Siapkan data pada Google Drive dengan struktur berikut, sesuai path di notebook:
-
-   ```
-   MyDrive/SKRIPSI_CITRA/
-   ├── data/            # berkas FASTA dan anotasi (TSV)
-   ├── preprocessing/
-   ├── train_test/
-   ├── seeing/
-   └── model_MLP/
-   ```
-
-3. Jalankan notebook sesuai urutan di atas. Pustaka dipasang pada sel awal tiap notebook (`!pip install ...`): PyTorch, Transformers, scikit-learn, scikit-multilearn, goatools, Biopython, pandas, NumPy, matplotlib, seaborn.
+This project is licensed under the MIT License.
